@@ -12,6 +12,22 @@ have their own section at the end. Dates are commit dates.
 
 ---
 
+## v5.71 — 2026-11-29
+
+Camera body serial number (with v4.63 on the legacy line):
+
+- The daily settings snapshot (`camera.sh logsettings`) records the body's
+  serial as `serial='…'`, read from Canon's `/main/status/eosserialnumber`
+  (the number printed on the camera, e.g. 213073112211), falling back to the
+  PTP device-info `/main/status/serialnumber` (32-char hex) on bodies
+  without it. `camera.sh status` shows it too.
+- Change detection includes the serial, so a body swap is logged as
+  `CHANGED … serial:'old'->'new'` exactly, rather than inferred from a
+  falling shutter count. A key the previous snapshot didn't have isn't
+  reported as a change (no false "serial changed" on the first run).
+- Telemetry carries it automatically as `camera.serial`; the server keeps a
+  per-device change history from it.
+
 ## v5.70 — 2026-11-29
 
 Lens heater control (connector 2.10; v5 line only):

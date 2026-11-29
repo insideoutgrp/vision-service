@@ -201,6 +201,16 @@ get_config()
   timeout $GPHOTO2_TIMEOUT gphoto2 --get-config "$1" 2>/dev/null
 }
 
+# Body serial: Canon's eosserialnumber is the number printed on the camera
+# (e.g. 213073112211); bodies without it fall back to the PTP device-info
+# serial (a 32-char hex id). Either identifies the body for swap tracking.
+camera_serial()
+{
+  local s=$(get_config /main/status/eosserialnumber | sed -n 's/^Current: //p')
+  [ -z "$s" ] && s=$(get_config /main/status/serialnumber | sed -n 's/^Current: //p')
+  echo "$s" | tr -d "'"
+}
+
 # set_config <name> <path> <value>: resolves the value against the camera's
 # live choice list (exact match preferred, else a bare index), sets it, and
 # verifies by reading back. Returns non-zero with a message on any failure.
@@ -322,6 +332,7 @@ do_status()
     return 0
   fi
   ensure_camera_ready
+  echo "  Serial:       $(camera_serial)"
   echo "  Lens:         $(get_config /main/status/lensname | sed -n 's/^Current: //p')"
   echo "  Shutter count: $(shutter_count)"
   echo '  Current settings:'
@@ -554,10 +565,11 @@ do_logsettings()
   fi
   release_usb_claims
   local model=$(timeout $GPHOTO2_TIMEOUT gphoto2 --auto-detect 2>/dev/null | sed -n '3p' | sed 's/  *usb.*//;s/  *$//')
+  local serial=$(camera_serial)
   local lens=$(get_config /main/status/lensname | sed -n 's/^Current: //p')
   local batt=$(get_config /main/status/batterylevel | sed -n 's/^Current: //p')
   local sc=$(shutter_count)
-  local pairs="model='${model:-?}' lens='${lens:-?}'"
+  local pairs="model='${model:-?}' serial='${serial:-?}' lens='${lens:-?}'"
   local n cur
   for n in $(param_names); do
     cur=$(get_config "$(param_path $n)" | sed -n 's/^Current: //p')
@@ -572,7 +584,9 @@ do_logsettings()
   local prev=$(grep -a " model='" "$SETTINGS_LOG" | tr -d '\000' | tail -2 | head -1 | sed 's/^\[[^]]*\] //')
   if [ -n "$prev" ] && [ "$(echo "$prev" | sed "s/ shuttercount='[^']*'//;s/ battery='[^']*'//")" != "$pairs" ]; then
     local changed='' k pv cv
-    for k in model lens $(param_names); do
+    for k in model serial lens $(param_names); do
+      # a key the previous line didn't have (e.g. serial, new in v5.71) isn't a change
+      echo " $prev" | grep -q " $k='" || continue
       pv=$(extract_val "$prev" "$k")
       cv=$(extract_val "$pairs" "$k")
       [ "$pv" != "$cv" ] && changed="$changed $k:'$pv'->'$cv'"
