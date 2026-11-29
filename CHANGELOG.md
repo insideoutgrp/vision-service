@@ -12,6 +12,26 @@ have their own section at the end. Dates are commit dates.
 
 ---
 
+## v5.69 — 2026-11-29
+
+Victron load output and daily history for power tracking (connector 2.9;
+v5 line only):
+
+- **Load current**: `victron.py` also reads the controller's load-output
+  current (`vic_load_a`, vreg 0xEDAD) and load on/off state (`vic_load_on`,
+  0xEDA8). Cameras are wired to the LOAD terminals, so this is the whole
+  unit's draw (Pi, camera, router), unlike the Witty Pi output current,
+  which only sees the Pi.
+- **Daily history**: the controller's own day records for the current and
+  previous solar day (vregs 0x1050 / 0x1051) are sent as raw hex
+  (`vic_hist0` / `vic_hist1`). The server decodes them, so a layout fix
+  doesn't need a fleet release. They include the day's load energy
+  ("consumed") and yield, complete even when the camera slept through the
+  evening.
+- Still read-only: two more GET requests per pass, adding about a second
+  or two. Models without a load output refuse 0xEDAD/0xEDA8 and simply
+  don't report them.
+
 ## v5.68 — 2026-11-19
 
 New schedule **`Railway_Days_Sat_Nights.wpi`**: on Mon–Fri 07:00–17:00,

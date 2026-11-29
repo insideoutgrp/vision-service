@@ -148,7 +148,7 @@ if [ -z ${I2C_MC_ADDRESS+x} ]; then
 
   TIME_UNKNOWN=0
 
-  SOFTWARE_VERSION='5.68'
+  SOFTWARE_VERSION='5.69'
 
   readonly LOCAL_TZ='Europe/London'
 fi
