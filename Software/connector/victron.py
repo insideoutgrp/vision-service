@@ -72,6 +72,18 @@ REGISTERS = {
     "vic_yield_kwh": (0xEDD3, "<I", 100),
     "vic_state":     (0x0201, "<B", 1),
     "vic_error":     (0xEDDA, "<B", 1),
+    # load output (connector 2.9): cameras are wired to the LOAD terminals,
+    # so this is the whole unit's draw. Refused/absent on no-load models.
+    "vic_load_a":    (0xEDAD, "<H", 10),
+    "vic_load_on":   (0xEDA8, "<B", 1),
+}
+# Day history records, shipped as raw hex and decoded server-side (the
+# layout is the server's to fix without a fleet release). 0x1050 = the
+# controller's current solar day, 0x1051 = the previous one (complete even
+# when this camera slept through the evening).
+RAW_REGISTERS = {
+    "vic_hist0": 0x1050,
+    "vic_hist1": 0x1051,
 }
 _NA = {"<B": 0xFF, "<H": 0xFFFF, "<I": 0xFFFFFFFF, "<h": 0x7FFF}
 
@@ -529,6 +541,12 @@ class VeSmartSession:
             v = decode_value(fmt, div, raw)
             if v is not None:
                 out[key] = v
+        for key, vreg in RAW_REGISTERS.items():
+            raw = self.values.get(vreg)
+            if raw is None and vreg not in self.refused:
+                raw = self.get(vreg)
+            if raw:
+                out[key] = bytes(raw).hex()
         return out
 
 

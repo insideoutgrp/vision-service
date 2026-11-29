@@ -24,7 +24,7 @@ import yaml
 
 log = logging.getLogger("connector")
 
-AGENT_VERSION = "2.8"  # connector era: updates ride vision-service autoUpdate
+AGENT_VERSION = "2.9"  # connector era: updates ride vision-service autoUpdate
 # Fallback ingress: the dashboard host relays /v1/* to the API over a
 # different network path. Used only when the primary API is unreachable
 # at the connection level — survives a broken carrier<->DO route (the
