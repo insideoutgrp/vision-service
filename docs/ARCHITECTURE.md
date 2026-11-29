@@ -143,6 +143,7 @@ day by Guaranteed Wake); firmware flash is at 8188/8192 bytes.
 | 2/3 | — | I2C bus 1 (HAT at 0x08) |
 | 4 | in | Push button (shared with MCU); watched by `buttonRelay.sh`. Keep 1-Wire off this pin |
 | 13 | out | Relay output (default; configurable in `buttonRelay.conf`; physical pin 33). Feeds the camera's power coupler — `camera.sh` drives it high before any gphoto2 traffic |
+| 19 | out | Lens heater: Automation HAT relay 2 (physical pin 35; `heater_pin` in the connector config). Driven only by the connector, from the server's heater lease; off by default and whenever the lease lapses |
 | 14 | — | UART TXD — firmware watches it for OS shutdown/reboot detection (keep `enable_uart=1`) |
 | 17 | out (pulsed) | SYS_UP handshake to firmware |
 | 5/6 | in | L3V7 battery variant only (charge/standby status) |

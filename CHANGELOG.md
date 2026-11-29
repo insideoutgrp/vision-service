@@ -12,6 +12,24 @@ have their own section at the end. Dates are commit dates.
 
 ---
 
+## v5.70 — 2026-11-29
+
+Lens heater control (connector 2.10; v5 line only):
+
+- **Heater relay**: the connector drives the Automation HAT's relay 2
+  (**BCM 19**, active high; relay 1, BCM 13, stays the camera). Override
+  with `heater_pin` in `/etc/iovision/config.yaml`.
+- **Server-decided**: every `GET /v1/commands` reply carries
+  `heater: {on, hold_s, reason}`, worked out from the device's dashboard
+  setting (off / every morning / below a UK-average temperature) or a
+  one-shot "on for 30 mins" boost. Every device defaults to off.
+- **Lease, fail-safe off**: "on" lasts at most `hold_s` (≤15 min) without a
+  fresh answer; the agent checks every 30 s between cycles and switches
+  the relay off when the lease runs out, so a lost link or a dead server
+  can't leave a heater running. On agent start the heater is off until
+  the first poll. State in `/var/lib/iovision/heater.json`.
+- **Telemetry**: `heater_on` (0/1) and `heater_reason` in each report.
+
 ## v5.69 — 2026-11-29
 
 Victron load output and daily history for power tracking (connector 2.9;

@@ -24,7 +24,7 @@ import yaml
 
 log = logging.getLogger("connector")
 
-AGENT_VERSION = "2.9"  # connector era: updates ride vision-service autoUpdate
+AGENT_VERSION = "2.10"  # connector era: updates ride vision-service autoUpdate
 # Fallback ingress: the dashboard host relays /v1/* to the API over a
 # different network path. Used only when the primary API is unreachable
 # at the connection level — survives a broken carrier<->DO route (the
@@ -44,6 +44,12 @@ EXTRA_SHIP_MAX = 16 * 1024   # per source per report — metered SIMs pay per MB
 # v2.8: nearby Victron solar charger over Bluetooth (victron.py, ~20 s per
 # cycle). Fleet-wide off switch from the server, cached across cycles.
 VICTRON_TIMEOUT = 75
+# v2.10: lens heater on the Automation HAT's relay 2 (BCM 19, active high;
+# relay 1, BCM 13, is the camera). The server decides on/off and each answer
+# is a lease ("hold_s"): with no fresh answer by then the heater goes off by
+# itself, so a lost link or a dead server never leaves it running.
+HEATER_PIN = 19
+HEATER_CHECK_S = 30    # lease checks between cycles
 
 
 class Agent:
@@ -58,6 +64,8 @@ class Agent:
         self._pending_offsets: dict = {}
         self.spool.mkdir(parents=True, exist_ok=True)
         self.fallback = str(local.get("fallback_url", FALLBACK_URL)).rstrip("/")
+        self.heater_pin = int(local.get("heater_pin", HEATER_PIN))
+        self.heater_state = self.data_dir / "heater.json"
         self.session = requests.Session()
         self.session.headers.update(
             {"X-Device-Id": self.device_id, "Authorization": f"Bearer {local['token']}"}
@@ -93,6 +101,10 @@ class Agent:
         except Exception as e:
             report["collect_error"] = str(e)[:200]
         report.update(self._victron())
+        hs = self._heater_read()
+        report["heater_on"] = 1 if hs.get("on") else 0
+        if hs.get("reason"):
+            report["heater_reason"] = hs["reason"][:80]
         snap = report.pop("camera_snapshot", "")
         if snap:
             cam = dict(re.findall(r"(\w+)='([^']*)'", snap))
@@ -296,6 +308,61 @@ class Agent:
         except Exception as e:
             log.warning("speedtest failed: %s", e)
 
+    # ---------------------------------------------------------- lens heater
+
+    def _gpio_write(self, pin: int, level: int) -> bool:
+        """Drive a BCM pin as an output. wiringPi's gpio (what camera.sh
+        uses) first; pinctrl / raspi-gpio for images without it."""
+        attempts = (
+            [["gpio", "-g", "mode", str(pin), "out"], ["gpio", "-g", "write", str(pin), str(level)]],
+            [["pinctrl", "set", str(pin), "op", "dh" if level else "dl"]],
+            [["raspi-gpio", "set", str(pin), "op", "dh" if level else "dl"]],
+        )
+        for steps in attempts:
+            try:
+                if all(subprocess.run(c, capture_output=True, timeout=10).returncode == 0
+                       for c in steps):
+                    return True
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+        log.warning("heater: could not drive BCM %d (no working gpio tool)", pin)
+        return False
+
+    def _heater_read(self) -> dict:
+        try:
+            return json.loads(self.heater_state.read_text())
+        except Exception:
+            return {}
+
+    def _heater_write(self, state: dict) -> None:
+        tmp = self.heater_state.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state))
+        tmp.rename(self.heater_state)  # atomic — power cuts
+
+    def heater_apply(self, on: bool, hold_s: int, reason: str) -> None:
+        """Follow the server: on for at most hold_s (the lease), else off.
+        The relay is re-driven every time so a reboot, or someone toggling
+        the pin by hand, is corrected at the next poll."""
+        on = on and hold_s > 0
+        prev = self._heater_read()
+        if not self._gpio_write(self.heater_pin, 1 if on else 0):
+            on = False
+        state = {"on": on, "until": time.time() + hold_s if on else 0,
+                 "reason": reason}
+        self._heater_write(state)
+        if bool(prev.get("on")) != on:
+            log.info("heater %s (BCM %d): %s", "ON" if on else "OFF",
+                     self.heater_pin, reason or "-")
+
+    def heater_enforce(self) -> None:
+        """Lease expiry: switch off once the last 'on' answer runs out."""
+        st = self._heater_read()
+        if st.get("on") and time.time() >= float(st.get("until") or 0):
+            self._gpio_write(self.heater_pin, 0)
+            self._heater_write({"on": False, "until": 0,
+                                "reason": "lease expired (no fresh answer from the server)"})
+            log.info("heater OFF (BCM %d): lease expired", self.heater_pin)
+
     # ---------------------------------------------------------- commands
 
     def run_commands(self) -> None:
@@ -318,6 +385,11 @@ class Agent:
                 marker.unlink(missing_ok=True)
         except OSError as e:
             log.warning("update-approval marker: %s", e)
+        # Lens heater lease (server-decided; absent from older servers).
+        if isinstance(data.get("heater"), dict):
+            h = data["heater"]
+            self.heater_apply(bool(h.get("on")), int(h.get("hold_s") or 0),
+                              str(h.get("reason") or ""))
         # Victron off switch (server setting); absent from older servers.
         if "victron" in data:
             try:
@@ -476,6 +548,7 @@ class Agent:
                          shell=True, start_new_session=True)
 
     def cycle(self) -> None:
+        self.heater_enforce()
         self.spool_report(self.collect())
         self.drain()
         self.maybe_speedtest()
@@ -485,13 +558,26 @@ class Agent:
     def run(self) -> None:
         log.info("agent starting: device=%s server=%s interval=%ss",
                  self.device_id, self.server, self.interval)
+        # Boot/restart: the heater starts off; the first poll (moments from
+        # now) turns it back on if the server still wants it.
+        if self._heater_read().get("on"):
+            self._gpio_write(self.heater_pin, 0)
+            self._heater_write({"on": False, "until": 0, "reason": "agent restart"})
         while True:
             started = time.monotonic()
             try:
                 self.cycle()
             except Exception:
                 log.exception("cycle failed")
-            time.sleep(max(5, self.interval - (time.monotonic() - started)))
+            # Sleep to the next cycle, checking the heater lease on the way so
+            # an expired lease switches off within HEATER_CHECK_S.
+            deadline = max(started + self.interval, time.monotonic() + 5)
+            while (left := deadline - time.monotonic()) > 0:
+                time.sleep(min(HEATER_CHECK_S, left))
+                try:
+                    self.heater_enforce()
+                except Exception:
+                    log.exception("heater lease check failed")
 
 
 def main() -> None:

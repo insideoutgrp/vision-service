@@ -23,7 +23,7 @@ instruction (everything must be re-runnable/crash-consistent); any shipped
 change must bump `SOFTWARE_VERSION` in `Software/wittypi/utilities.sh`
 (utilities.sh must stay last in UPDATE_FILES); shared I2C flock
 `/var/lock/wittypi.i2c.lock` must be honoured by any new module touching
-bus 1; GPIO claims BCM 4/13/14/17. Hosted at
+bus 1; GPIO claims BCM 4/13/14/17/19 (19 = lens heater, Automation HAT relay 2). Hosted at
 github.com/insideoutgrp/vision-service (public, main branch — public is
 required: devices deploy via unauthenticated curl of Software/deploy.sh);
 deploy.sh REPO_URL points there.
