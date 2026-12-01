@@ -12,6 +12,19 @@ have their own section at the end. Dates are commit dates.
 
 ---
 
+## v5.72 — 2026-12-01
+
+Camera auto power off (with v4.64 on the legacy line):
+
+- The daily settings snapshot records the body's Auto Power Off as
+  `autopoweroff='…'` in seconds (`0` = disabled), from
+  `/main/settings/autopoweroff`; `camera.sh status` shows it too. Change
+  detection includes it.
+- Read-only by design: the 1300D/2000D refuse PTP writes to it (0xd114,
+  "Device Busy") even to disable it, so the server flags cameras with it
+  on and it's fixed in the camera menu (Setup > Auto power off > Disable).
+  A setting of 30 s powers the body down between captures.
+
 ## v5.71 — 2026-11-29
 
 Camera body serial number (with v4.63 on the legacy line):

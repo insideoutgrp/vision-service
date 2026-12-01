@@ -211,6 +211,14 @@ camera_serial()
   echo "$s" | tr -d "'"
 }
 
+# Auto power off, seconds (0 = disabled). Read-only in practice: the
+# 1300D/2000D refuse writes over PTP (Device Busy), so it's reported for the
+# fleet to flag and fixed in the camera menu (Setup > Auto power off).
+camera_autopoweroff()
+{
+  get_config /main/settings/autopoweroff | sed -n 's/^Current: //p' | tr -d "'"
+}
+
 # set_config <name> <path> <value>: resolves the value against the camera's
 # live choice list (exact match preferred, else a bare index), sets it, and
 # verifies by reading back. Returns non-zero with a message on any failure.
@@ -333,6 +341,7 @@ do_status()
   fi
   ensure_camera_ready
   echo "  Serial:       $(camera_serial)"
+  echo "  Auto power off: $(camera_autopoweroff) s (0 = disabled)"
   echo "  Lens:         $(get_config /main/status/lensname | sed -n 's/^Current: //p')"
   echo "  Shutter count: $(shutter_count)"
   echo '  Current settings:'
@@ -566,10 +575,11 @@ do_logsettings()
   release_usb_claims
   local model=$(timeout $GPHOTO2_TIMEOUT gphoto2 --auto-detect 2>/dev/null | sed -n '3p' | sed 's/  *usb.*//;s/  *$//')
   local serial=$(camera_serial)
+  local apo=$(camera_autopoweroff)
   local lens=$(get_config /main/status/lensname | sed -n 's/^Current: //p')
   local batt=$(get_config /main/status/batterylevel | sed -n 's/^Current: //p')
   local sc=$(shutter_count)
-  local pairs="model='${model:-?}' serial='${serial:-?}' lens='${lens:-?}'"
+  local pairs="model='${model:-?}' serial='${serial:-?}' lens='${lens:-?}' autopoweroff='${apo:-?}'"
   local n cur
   for n in $(param_names); do
     cur=$(get_config "$(param_path $n)" | sed -n 's/^Current: //p')
@@ -584,7 +594,7 @@ do_logsettings()
   local prev=$(grep -a " model='" "$SETTINGS_LOG" | tr -d '\000' | tail -2 | head -1 | sed 's/^\[[^]]*\] //')
   if [ -n "$prev" ] && [ "$(echo "$prev" | sed "s/ shuttercount='[^']*'//;s/ battery='[^']*'//")" != "$pairs" ]; then
     local changed='' k pv cv
-    for k in model serial lens $(param_names); do
+    for k in model serial lens autopoweroff $(param_names); do
       # a key the previous line didn't have (e.g. serial, new in v5.71) isn't a change
       echo " $prev" | grep -q " $k='" || continue
       pv=$(extract_val "$prev" "$k")
