@@ -1,0 +1,17 @@
+# Heartbeat 5 days: maximum charge. On 30 minutes a day, weekdays only
+# (12:00-12:30 Mon-Fri), off all weekend. Lets a struggling solar site
+# recharge while still checking in, taking a few frames and updating.
+
+BEGIN	2022-01-03 12:00:00
+END	2030-01-01 00:00:00
+
+ON	M30		# Mon 12:00 - 12:30
+OFF	H23 M30
+ON	M30		# Tue
+OFF	H23 M30
+ON	M30		# Wed
+OFF	H23 M30
+ON	M30		# Thu
+OFF	H23 M30
+ON	M30		# Fri
+OFF	D2 H23 M30	# Fri 12:30 - Mon 12:00

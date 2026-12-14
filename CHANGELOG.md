@@ -12,6 +12,18 @@ have their own section at the end. Dates are commit dates.
 
 ---
 
+## v5.73 — 2026-12-14
+
+Heartbeat schedules for maximum charge (with v4.66 on the legacy line):
+
+- `Heartbeat_5_Days.wpi`: on 12:00-12:30 Monday to Friday, off all weekend.
+- `Heartbeat_7_Days.wpi`: on 12:00-12:30 every day.
+- For solar sites that need to recharge: the Pi still wakes daily to
+  check in, take a few frames and pick up commands and updates, and is
+  off the other 23.5 hours. Devices fetch schedules from the server, so
+  these work on every version once the API catalogue has them; the copies
+  here keep the local catalogue in step.
+
 ## v5.72 — 2026-12-01
 
 Camera auto power off (with v4.64 on the legacy line):
