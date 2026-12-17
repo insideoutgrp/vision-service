@@ -12,6 +12,19 @@ have their own section at the end. Dates are commit dates.
 
 ---
 
+## v5.75 — 2026-12-17
+
+Schedule changes made while a camera is awake (with v4.69 on the legacy
+line):
+
+- If the new schedule says the camera should be off right now, it sleeps
+  10 minutes after the change (time to report the result to the server)
+  and wakes at the next scheduled start. Previously it stayed up until the
+  end of the NEXT on window: Chip Butty (Lawley 01), switched to Heartbeat
+  7 days at 14:30 on 2026-12-17, was set to stay up until 12:30 the next
+  day. The connector now runs `runScript.sh 0 revise apply` for schedule
+  changes (and restores on the legacy line); boot-time runs are unchanged.
+
 ## v5.74 — 2026-12-17
 
 Unscheduled wakes no longer keep the Pi on until the next scheduled start

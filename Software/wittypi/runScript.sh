@@ -350,7 +350,15 @@ if [ -f $schedule_file ]; then
       # flattened the battery. Button presses keep the stay-up behaviour.
       oow_grace=''
       oow_why=''
-      if [ ! -z "$2" ] && [ -n "$current_on_start" ]; then
+      # v5.75: a schedule change applied while awake (the connector runs
+      # "runScript.sh 0 revise apply") that lands in the new schedule's OFF
+      # window sleeps after 10 min (time for the connector to report back)
+      # instead of staying up to the end of the next ON window. Chip Butty
+      # 2026-12-17: switched to Heartbeat 7 days at 14:30, alarms said stay
+      # up until 12:30 the next day.
+      if [ "$3" == "apply" ] && [ -n "$current_on_start" ]; then
+        oow_grace=600; oow_why='Schedule change'
+      elif [ ! -z "$2" ] && [ -n "$current_on_start" ]; then
         case "$wake_reason" in
           "$REASON_GUARANTEED_WAKE") oow_grace=300; oow_why='Guaranteed Wake' ;;
           "$REASON_POWER_CONNECTED") oow_grace=1800; oow_why='Power-connected wake' ;;

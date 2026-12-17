@@ -454,7 +454,7 @@ class Agent:
             tmp = home / "schedule.wpi.new"
             tmp.write_text(r.text)
             tmp.rename(home / "schedule.wpi")
-            out = self._vs("bash", str(home / "runScript.sh"), "0", "revise")
+            out = self._vs("bash", str(home / "runScript.sh"), "0", "revise", "apply")
             tail = self._vs("tail", "-5", str(home / "schedule.log"))
             return {"applied": name, "runScript": out[-1000:], "schedule_log": tail}
         if ctype == "camera_get":
