@@ -12,6 +12,26 @@ have their own section at the end. Dates are commit dates.
 
 ---
 
+## v5.74 — 2026-12-17
+
+Unscheduled wakes no longer keep the Pi on until the next scheduled start
+(with v4.68 on the legacy line):
+
+- A wake that lands inside a scheduled OFF window now returns to sleep and
+  wakes at the true start of the next ON period, as the Guaranteed Wake
+  already did (v5.29). Power-connected wakes (0x0a, e.g. a solar
+  controller's load output reconnecting, or someone reconnecting power on
+  site) stay up **30 minutes**, long enough to get comms and pick up a
+  schedule change queued on the dashboard. Reboots (0x0b) and boot-watchdog
+  restarts (0x0d) inside an OFF window stay up 5 minutes.
+- Previously the "schedule interrupted" path kept the Pi on until 1 minute
+  before the next ON start: up to ~19 h on daily schedules and ~47 h over a
+  weekday schedule's weekend. Lobster Roll (Hams Lane) woke on power at
+  11:19 Saturday 2026-12-12 on a weekday 10-3 schedule and stayed up ~52 h,
+  flattening the battery.
+- Wakes inside an ON window, alarm wakes and button wakes (legacy firmware;
+  the Rev 15 button drives the camera relay instead) are unchanged.
+
 ## v5.73 — 2026-12-14
 
 Heartbeat schedules for maximum charge (with v4.66 on the legacy line):

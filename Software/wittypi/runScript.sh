@@ -342,21 +342,37 @@ if [ -f $schedule_file ]; then
       # Applies only to daemon-spawned runs ($2 set) woken by the
       # Guaranteed Wake reason - button and power-connected wakes keep
       # the stay-up behaviour (an operator may be present).
-      if [ ! -z "$2" ] && [ "$wake_reason" == "$REASON_GUARANTEED_WAKE" ] && [ -n "$current_on_start" ]; then
+      # v5.74: the same return-to-sleep for power-connected wakes (30 min
+      # grace, e.g. a solar controller's load output reconnecting at midday
+      # with nobody on site) and for reboots / hung-boot power cycles that
+      # land in an OFF window (5 min). Lobster Roll 2026-12-12: a 0x0a wake
+      # at 11:19 Saturday on a weekday schedule stayed up ~52 h and
+      # flattened the battery. Button presses keep the stay-up behaviour.
+      oow_grace=''
+      oow_why=''
+      if [ ! -z "$2" ] && [ -n "$current_on_start" ]; then
+        case "$wake_reason" in
+          "$REASON_GUARANTEED_WAKE") oow_grace=300; oow_why='Guaranteed Wake' ;;
+          "$REASON_POWER_CONNECTED") oow_grace=1800; oow_why='Power-connected wake' ;;
+          "$REASON_REBOOT") oow_grace=300; oow_why='Reboot' ;;
+          "$REASON_SYS_UP_TIMEOUT") oow_grace=300; oow_why='Boot-watchdog restart' ;;
+        esac
+      fi
+      if [ -n "$oow_grace" ]; then
         eff_on_start=$current_on_start
         if [ $script_duration -gt 0 ] && [ $((script_duration % 86400)) -eq 0 ]; then
           eff_on_start=$(dst_correct $begin $current_on_start)
         fi
         now_ts=$(current_timestamp)
-        if [ $eff_on_start -gt $((now_ts + 600)) ]; then
-          log 'Guaranteed Wake landed inside an OFF window - returning to sleep in 5 minutes.'
+        if [ $eff_on_start -gt $((now_ts + oow_grace + 300)) ]; then
+          log "$oow_why landed inside an OFF window - returning to sleep in $((oow_grace / 60)) minutes."
           d=$(date -u -d "@$eff_on_start" +"%d")
           h=$(date -u -d "@$eff_on_start" +"%H")
           m=$(date -u -d "@$eff_on_start" +"%M")
           s=$(date -u -d "@$eff_on_start" +"%S")
           log "Schedule next startup at:  $(TZ=$LOCAL_TZ date -d @$eff_on_start +'%Y-%m-%d %H:%M:%S %Z')"
           set_startup_time $d $h $m $s
-          off_ts=$((now_ts + 300))
+          off_ts=$((now_ts + oow_grace))
           d=$(date -u -d "@$off_ts" +"%d")
           h=$(date -u -d "@$off_ts" +"%H")
           m=$(date -u -d "@$off_ts" +"%M")
